@@ -95,6 +95,7 @@ function _dsRenderResults(files,q,folderLabel,folderPaths,browsePath){
   }).join('');
 }
 var _dsRot=0,_dsZoom=1,_dsExpanded=false;
+var _dsResizeMove=null,_dsResizeEnd=null;
 var _dsExpandSvg='<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>';
 var _dsCollapseSvg='<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="10" y1="14" x2="3" y2="21"/><line x1="21" y1="3" x2="14" y2="10"/>';
 function _dsResetState(){
@@ -184,7 +185,50 @@ function _dsToggleExpand(){
   if(icon)icon.innerHTML=_dsExpanded?_dsCollapseSvg:_dsExpandSvg;
   if(_dsRot!==0||_dsZoom!==1)setTimeout(_dsApplyTransform,260);
 }
-window.addEventListener('resize',function(){if(_dsRot!==0||_dsZoom!==1)_dsApplyTransform();});
+function _dsStartResize(event){
+  if(_dsExpanded||event.button!==0)return;
+  var shell=document.getElementById('ds-shell'),left=document.querySelector('.ds-left');
+  if(!shell||!left)return;
+  event.preventDefault();
+  var startX=event.clientX,startWidth=left.getBoundingClientRect().width;
+  _dsResizeMove=function(moveEvent){
+    var maxWidth=Math.max(280,shell.clientWidth-380);
+    var width=Math.min(maxWidth,Math.max(280,startWidth+moveEvent.clientX-startX));
+    shell.style.setProperty('--ds-left-width',width+'px');
+    _dsApplyTransform();
+    try{localStorage.setItem('nassDriveSearchSplit',String(Math.round(width)));}catch(_){}
+  };
+  _dsResizeEnd=function(){
+    document.removeEventListener('pointermove',_dsResizeMove);
+    document.removeEventListener('pointerup',_dsResizeEnd);
+    document.removeEventListener('pointercancel',_dsResizeEnd);
+    _dsResizeMove=null;_dsResizeEnd=null;
+  };
+  document.addEventListener('pointermove',_dsResizeMove);
+  document.addEventListener('pointerup',_dsResizeEnd);
+  document.addEventListener('pointercancel',_dsResizeEnd);
+}
+function _dsResizeKey(event){
+  if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+  var shell=document.getElementById('ds-shell'),left=document.querySelector('.ds-left');
+  if(!shell||!left)return;
+  event.preventDefault();
+  var maxWidth=Math.max(280,shell.clientWidth-380);
+  var delta=event.key==='ArrowRight'?40:-40;
+  var width=Math.min(maxWidth,Math.max(280,left.getBoundingClientRect().width+delta));
+  shell.style.setProperty('--ds-left-width',width+'px');
+  _dsApplyTransform();
+  try{localStorage.setItem('nassDriveSearchSplit',String(Math.round(width)));}catch(_){}
+}
+function _dsRestoreSplit(){
+  var shell=document.getElementById('ds-shell');if(!shell)return;
+  try{
+    var width=Number(localStorage.getItem('nassDriveSearchSplit'));
+    if(width>=280)shell.style.setProperty('--ds-left-width',Math.min(width,Math.max(280,shell.clientWidth-380))+'px');
+  }catch(_){}
+}
+_dsRestoreSplit();
+window.addEventListener('resize',function(){if(_dsRot!==0||_dsZoom!==1)_dsApplyTransform();_dsRestoreSplit();});
 function _dsBrowseFolder(folderId,folderName){
   var resEl=document.getElementById('ds-results');
   resEl.innerHTML='<div class="ds-loading"><span class="ds-spinner"></span>Loading folder…</div>';

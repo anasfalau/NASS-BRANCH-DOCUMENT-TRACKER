@@ -532,7 +532,7 @@ if ('serviceWorker' in navigator) {
 
 <!-- Drive Search View -->
 <div id="view-drivesearch" style="display:none;height:calc(100vh - 56px);overflow:hidden">
-  <div class="ds-shell">
+  <div class="ds-shell" id="ds-shell">
     <div class="ds-left">
       <div class="ds-panel-heading">
         <h1>Google Drive Search</h1>
@@ -548,6 +548,7 @@ if ('serviceWorker' in navigator) {
         <div class="ds-empty-state">Enter a search term to find documents in Google Drive.</div>
       </div>
     </div>
+    <div class="ds-splitter" role="separator" aria-orientation="vertical" aria-label="Resize search and document panels" tabindex="0" onpointerdown="_dsStartResize(event)" onkeydown="_dsResizeKey(event)" title="Drag to resize panels"></div>
     <div class="ds-right" id="ds-preview-panel">
       <div class="ds-preview-placeholder">
         <svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg>
