@@ -192,11 +192,11 @@ function _dsStartResize(event){
   event.preventDefault();
   var startX=event.clientX,startWidth=left.getBoundingClientRect().width;
   _dsResizeMove=function(moveEvent){
-    var maxWidth=Math.max(280,shell.clientWidth-380);
-    var width=Math.min(maxWidth,Math.max(280,startWidth+moveEvent.clientX-startX));
+    var maxWidth=Math.max(220,shell.clientWidth-418);
+    var width=Math.min(maxWidth,Math.max(220,startWidth+moveEvent.clientX-startX));
     shell.style.setProperty('--ds-left-width',width+'px');
     _dsApplyTransform();
-    try{localStorage.setItem('nassDriveSearchSplit',String(Math.round(width)));}catch(_){}
+    try{localStorage.setItem('nassDriveSearchSplitV2',String(Math.round(width)));}catch(_){}
   };
   _dsResizeEnd=function(){
     document.removeEventListener('pointermove',_dsResizeMove);
@@ -213,18 +213,18 @@ function _dsResizeKey(event){
   var shell=document.getElementById('ds-shell'),left=document.querySelector('.ds-left');
   if(!shell||!left)return;
   event.preventDefault();
-  var maxWidth=Math.max(280,shell.clientWidth-380);
+  var maxWidth=Math.max(220,shell.clientWidth-418);
   var delta=event.key==='ArrowRight'?40:-40;
-  var width=Math.min(maxWidth,Math.max(280,left.getBoundingClientRect().width+delta));
+  var width=Math.min(maxWidth,Math.max(220,left.getBoundingClientRect().width+delta));
   shell.style.setProperty('--ds-left-width',width+'px');
   _dsApplyTransform();
-  try{localStorage.setItem('nassDriveSearchSplit',String(Math.round(width)));}catch(_){}
+  try{localStorage.setItem('nassDriveSearchSplitV2',String(Math.round(width)));}catch(_){}
 }
 function _dsRestoreSplit(){
   var shell=document.getElementById('ds-shell');if(!shell)return;
   try{
-    var width=Number(localStorage.getItem('nassDriveSearchSplit'));
-    if(width>=280)shell.style.setProperty('--ds-left-width',Math.min(width,Math.max(280,shell.clientWidth-380))+'px');
+    var width=Number(localStorage.getItem('nassDriveSearchSplitV2'));
+    if(width>=220)shell.style.setProperty('--ds-left-width',Math.min(width,Math.max(220,shell.clientWidth-418))+'px');
   }catch(_){}
 }
 _dsRestoreSplit();
