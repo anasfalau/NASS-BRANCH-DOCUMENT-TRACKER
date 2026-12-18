@@ -168,11 +168,11 @@ var rowIds = [];
   await loadScript('config.js');
   await loadScript('utils.js');
   await loadScript('tracker.js');
-  await loadScript('drive.js');
+  await loadScript('drive.js?v=20261218-drive-path-fix');
   await loadScript('dashboard.js');
   await loadScript('admin.js');
   await loadScript('inbox.js');
-  await loadScript('app.js');
+  await loadScript('app.js?v=20261218-drive-path-fix');
   // Task Agent is an optional feature; a missing or blocked script must never
   // prevent the tracker itself from starting.
   try {
