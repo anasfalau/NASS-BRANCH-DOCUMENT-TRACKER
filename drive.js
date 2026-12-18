@@ -14,9 +14,12 @@ function _dsRestoreSearch(){
 function driveSearch(){
   var q=(document.getElementById('ds-input').value||'').trim();
   if(!q)return;
+  _dsResetState();
   _dsRememberSearch(q);
   var resEl=document.getElementById('ds-results');
   resEl.innerHTML='<div class="ds-loading"><span class="ds-spinner"></span>Searching Google Drive…</div>';
+  resEl.scrollTop=0;
+  _dsShowPreviewPlaceholder();
   _dsBreadcrumb=[];_dsUpdateBreadcrumb();
   _gwithToken(async function(){
     try{
@@ -25,6 +28,10 @@ function driveSearch(){
       _dsRenderResults(files,q,null,folderPaths);
     }catch(e){resEl.innerHTML='<div class="ds-empty-state" style="color:#c0392b">Search failed: '+_esc(e.message)+'</div>';console.error('[DriveSearch]',e);}
   });
+}
+function _dsShowPreviewPlaceholder(){
+  var panel=document.getElementById('ds-preview-panel');if(!panel)return;
+  panel.innerHTML='<div class="ds-preview-placeholder"><svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002-2h12a2 2 0 002-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg><div>Select a file to preview</div></div>';
 }
 async function _dsFetchFolderPaths(files){
   var queue=[],seen=new Set();
@@ -278,7 +285,7 @@ function _dsUpdateBreadcrumb(){
   var el=document.getElementById('ds-breadcrumb');if(!el)return;
   if(!_dsBreadcrumb.length){el.style.display='none';return;}
   el.style.display='flex';
-  el.innerHTML='<button class="ds-breadcrumb-btn" onclick="_dsBreadcrumbHome()">Search</button>'+
+  el.innerHTML='<button class="ds-breadcrumb-btn" onclick="_dsBreadcrumbHome()">Search results</button>'+
     _dsBreadcrumb.map(function(seg,i){
       return'<span class="ds-breadcrumb-sep">›</span>'+
         (i<_dsBreadcrumb.length-1
@@ -286,7 +293,15 @@ function _dsUpdateBreadcrumb(){
           :'<span style="font-weight:600;color:var(--fg-ink)">'+_esc(seg.name)+'</span>');
     }).join('');
 }
-function _dsBreadcrumbHome(){_dsResetState();_dsBreadcrumb=[];_dsUpdateBreadcrumb();var resEl=document.getElementById('ds-results');resEl.innerHTML='<div class="ds-empty-state">Enter a search term to find documents in Google Drive.</div>';var panel=document.getElementById('ds-preview-panel');if(panel)panel.innerHTML='<div class="ds-preview-placeholder"><svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg><div>Select a file to preview</div></div>';}
+function _dsBreadcrumbHome(){
+  _dsResetState();
+  _dsBreadcrumb=[];_dsUpdateBreadcrumb();
+  var input=document.getElementById('ds-input');
+  if(input&&input.value.trim()){driveSearch();return;}
+  var resEl=document.getElementById('ds-results');
+  if(resEl)resEl.innerHTML='<div class="ds-empty-state">Enter a search term to find documents in Google Drive.</div>';
+  _dsShowPreviewPlaceholder();
+}
 function _dsBreadcrumbTo(idx){var seg=_dsBreadcrumb[idx];_dsBreadcrumb=_dsBreadcrumb.slice(0,idx);_dsBrowseFolder(seg.id,seg.name);}
 /* ── Multi-strategy parallel query ─────────────────────────────── */
 async function _dsMultiQuery(q){
