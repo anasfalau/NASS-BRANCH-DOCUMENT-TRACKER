@@ -178,6 +178,7 @@ if ('serviceWorker' in navigator) {
     <button class="topbar__nav-item"            id="tb-inbox"       onclick="showView('inbox')" style="display:none">&#128274; Inbox<span id="inbox-badge" class="topbar__nav-badge topbar__nav-badge--alert" style="display:none"></span></button>
     <button class="topbar__nav-item"            id="tb-dashboard"   onclick="showView('dashboard')">&#128200; Dashboard</button>
     <button class="topbar__nav-item"            id="tb-drivesearch" onclick="showView('drivesearch')"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> Drive</button>
+    <button class="topbar__nav-item"            id="tb-taskagent" onclick="showView('taskagent')">&#129302; Task Agent</button>
     <button class="topbar__nav-item"            id="tb-kanban"      onclick="showView('kanban')" style="display:none">&#9783; Kanban</button>
     <button class="topbar__nav-item"            id="tb-audit"       onclick="showView('audit')" style="display:none">&#128203; Activity</button>
     <button class="topbar__nav-item"            id="tb-admin"       onclick="showView('admin')" style="display:none">Admin</button>
@@ -549,6 +550,25 @@ if ('serviceWorker' in navigator) {
       </div>
     </div>
   </div>
+</div>
+
+<!-- Drive Task Agent -->
+<div id="view-taskagent" class="task-agent-view" style="display:none">
+  <section class="task-agent-request">
+    <h1>Drive Task Agent</h1>
+    <p>Describe the task. The agent searches Incoming and Outgoing first, then the rest of Drive for similar work and related context.</p>
+    <label for="ta-request">What do you need help with?</label>
+    <textarea id="ta-request" rows="5" placeholder="For example: Draft a brief to the Director about the delayed inspection report, using prior correspondence and relevant context."></textarea>
+    <button class="btn btn-navy" id="ta-run" type="button" onclick="window._taskAgentRun()">Find similar tasks</button>
+    <div class="task-agent-status" id="ta-status" role="status">Drive access is used to find and read matching files.</div>
+    <div class="task-agent-hits" id="ta-hits"></div>
+  </section>
+  <section class="task-agent-output">
+    <h2>Requested output</h2>
+    <div id="ta-output" class="task-agent-output-body">Describe your task to find relevant examples and context.</div>
+    <button class="btn btn-navy" id="ta-copy" type="button" onclick="window._taskAgentCopy()" disabled>Copy research brief</button>
+    <div class="task-agent-status">AI drafting is paused while API credits are unavailable. The agent will not make AI requests.</div>
+  </section>
 </div>
 
 <!-- Drive PDF Preview Modal -->
