@@ -3,6 +3,7 @@
    ================================================================ */
 var _dsBreadcrumb=[];
 var _dsFolderMetaCache=new Map();
+var _dsDriveNameCache=new Map();
 function _dsJsArg(value){return "'"+String(value||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/[\r\n]/g,' ')+"'";}
 function _dsAttr(value){return _esc(value).replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function _dsRememberSearch(value){try{sessionStorage.setItem('nassDriveSearchQuery',String(value||''));}catch(_){} }
@@ -43,6 +44,14 @@ async function _dsFetchFolderPaths(files){
       (meta.parents||[]).forEach(function(parent){if(parent&&!seen.has(parent)){seen.add(parent);queue.push(parent);}});
     });
   }
+  var driveIds=Array.from(new Set(files.map(function(file){return file.driveId||'';}).filter(Boolean)));
+  var driveResults=await _gLimitedMap(driveIds,4,function(id){
+    if(_dsDriveNameCache.has(id))return Promise.resolve({id:id,name:_dsDriveNameCache.get(id)});
+    return _gDriveJson(_gDriveUrl('drives/'+encodeURIComponent(id),{fields:'id,name'})).then(function(drive){
+      _dsDriveNameCache.set(id,drive.name||'Shared drive');return drive;
+    }).catch(function(){return{id:id,name:'Shared drive'};});
+  });
+  driveResults.forEach(function(drive){if(drive&&drive.id&&!_dsDriveNameCache.has(drive.id))_dsDriveNameCache.set(drive.id,drive.name||'Shared drive');});
   var paths=new Map();
   files.forEach(function(file){
     var path=[],parent=(file.parents||[])[0],visited=new Set();
@@ -53,6 +62,9 @@ async function _dsFetchFolderPaths(files){
       path.unshift({id:meta.id,name:meta.name||'Unnamed folder'});
       parent=(meta.parents||[])[0];
     }
+    var driveId=file.driveId||(file.parents||[]).map(function(id){return(_dsFolderMetaCache.get(id)||{}).driveId||'';}).filter(Boolean)[0];
+    var driveName=driveId?(_dsDriveNameCache.get(driveId)||'Shared drive'):'My Drive';
+    path.unshift({id:'',name:driveName});
     paths.set(file.id,path);
   });
   return paths;
@@ -81,8 +93,9 @@ function _dsRenderResults(files,q,folderLabel,folderPaths,browsePath){
     var filePath=folderPaths&&folderPaths.get(f.id)||[];
     if(!filePath.length&&browsePath)filePath=_dsBreadcrumb.slice();
     var folderName=filePath.map(function(segment){return segment.name;}).join(' › ');
-    var pathSegments=filePath.map(function(segment){return'<button type="button" class="ds-path-link" onclick="event.stopPropagation();_dsBrowseFolder('+_dsJsArg(segment.id)+','+_dsJsArg(segment.name)+')">'+_esc(segment.name)+'</button>';}).join('<span class="ds-path-sep">›</span>');
-    var pathHtml='<div class="ds-file-path" title="'+_dsAttr(filePath.map(function(segment){return segment.name;}).concat([f.name]).join(' / '))+'">'+(pathSegments||'<span class="ds-path-muted">Drive location</span>')+'<span class="ds-path-sep">›</span><span class="ds-path-current">'+_esc(f.name)+'</span></div>';
+    var pathSegments=filePath.map(function(segment){return(segment.id?'<button type="button" class="ds-path-link" onclick="event.stopPropagation();_dsBrowseFolder('+_dsJsArg(segment.id)+','+_dsJsArg(segment.name)+')">'+_esc(segment.name)+'</button>':'<span class="ds-path-root">'+_esc(segment.name)+'</span>');}).join('<span class="ds-path-sep">›</span>');
+    var fullPath=filePath.map(function(segment){return segment.name;}).concat([f.name]).join(' / ');
+    var pathHtml='<div class="ds-file-path" title="'+_dsAttr(fullPath)+'"><span class="ds-file-path-label">Drive path</span><span class="ds-file-path-value">'+(pathSegments||'<span class="ds-path-muted">Location unavailable</span>')+'<span class="ds-path-sep">›</span><span class="ds-path-current">'+_esc(f.name)+'</span></span></div>';
     var safeFolderName=folderName.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
     if(item.isFolder){
       return'<div class="ds-item" style="cursor:default">'+
@@ -249,7 +262,7 @@ function _dsBrowseFolder(folderId,folderName){
   _dsUpdateBreadcrumb();
   _gwithToken(async function(){
     try{
-      var flds='files(id,name,mimeType,modifiedTime,webViewLink,size,parents)';
+      var flds='files(id,name,mimeType,modifiedTime,webViewLink,size,parents,driveId)';
       var tail='&fields='+flds+'&pageSize=100&supportsAllDrives=true&includeItemsFromAllDrives=true&orderBy=folder,name';
       var hdr={'Authorization':'Bearer '+_gTok};
       var res=await fetch('https://www.googleapis.com/drive/v3/files?q='+encodeURIComponent("'"+folderId+"' in parents and trashed=false")+tail,{headers:hdr});
@@ -279,7 +292,7 @@ function _dsBreadcrumbTo(idx){var seg=_dsBreadcrumb[idx];_dsBreadcrumb=_dsBreadc
 async function _dsMultiQuery(q){
   var seen=new Map();
   var add=function(files){(files||[]).forEach(function(f){if(!seen.has(f.id))seen.set(f.id,f);});};
-  var flds='files(id,name,mimeType,modifiedTime,webViewLink,size,parents)';
+  var flds='files(id,name,mimeType,modifiedTime,webViewLink,size,parents,driveId)';
   var tail='&fields='+flds+'&pageSize=30&supportsAllDrives=true&includeItemsFromAllDrives=true';
   var hdr={'Authorization':'Bearer '+_gTok};
   var qc=q.replace(/'/g,'');

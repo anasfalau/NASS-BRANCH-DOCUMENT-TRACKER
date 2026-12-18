@@ -287,10 +287,13 @@ td select{cursor:pointer}
 .ds-item:hover{box-shadow:var(--shadow-tile-hov);border-color:var(--border-default);transform:translateY(-1px)}
 .ds-icon{font-size:22px;flex-shrink:0;width:30px;text-align:center}
 .ds-info{flex:1;min-width:0}
-.ds-file-path{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:7px;font-size:11px;line-height:1.45;color:var(--fg-subtle);overflow-wrap:anywhere}
+.ds-file-path{display:flex;align-items:flex-start;gap:7px;flex-wrap:wrap;margin-top:8px;padding:6px 8px;border:1px solid var(--border-soft);border-radius:7px;background:var(--bg-app);font-size:11px;line-height:1.5;color:var(--fg-subtle);overflow-wrap:anywhere}
+.ds-file-path-label{flex:0 0 auto;color:var(--fg-faint);font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding-top:1px}
+.ds-file-path-value{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}
 .ds-path-link{border:0;background:none;padding:0;color:var(--nass-navy-700);font:inherit;text-decoration:underline;cursor:pointer}
 .ds-path-link:hover{color:var(--nass-navy-400)}
 .ds-path-current{color:var(--fg-body);font-weight:600}
+.ds-path-root{color:var(--fg-subtle);font-weight:600}
 .ds-path-sep,.ds-path-muted{color:var(--fg-faint)}
 .ds-name{font-size:13px;font-weight:600;color:var(--fg-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ds-meta{font-size:11px;color:var(--fg-faint);margin-top:3px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
