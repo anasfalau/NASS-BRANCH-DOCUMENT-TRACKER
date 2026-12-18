@@ -6,8 +6,8 @@
 //    • Offline fallback → serve cached index.html + post message
 // ================================================================
 
-const CACHE   = 'nass-tracker-v37';
-const OFFLINE = 'nass-offline-v37';
+const CACHE   = 'nass-tracker-v38';
+const OFFLINE = 'nass-offline-v38';
 
 const APP_SHELL = [
   './',

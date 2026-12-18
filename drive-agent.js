@@ -18,6 +18,10 @@
     var output = document.getElementById('ta-output');
     var copy = document.getElementById('ta-copy');
     var runButton = document.getElementById('ta-run');
+    if ((window.userRole || 'viewer') !== 'superuser') {
+      status.textContent = 'Task Agent is available to superusers only.';
+      return;
+    }
     if (!task) { status.textContent = 'Describe the task first.'; return; }
     if (runButton) runButton.disabled = true;
     lastBrief = '';
@@ -62,6 +66,7 @@
   };
 
   window._taskAgentCopy = async function () {
+    if ((window.userRole || 'viewer') !== 'superuser') return;
     if (!lastBrief) return;
     try {
       await navigator.clipboard.writeText(lastBrief);
