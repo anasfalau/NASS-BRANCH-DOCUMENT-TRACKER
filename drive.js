@@ -420,7 +420,9 @@ async function _gResolveSearchRoots(){
 async function _gExpandSearchFolders(roots){
   var key=roots.slice().sort().join('|'),cached=_gFolderTreeCache.get(key);
   if(cached&&Date.now()-cached.time<_gFolderTreeTtl)return cached.ids.slice();
-  var ids=roots.slice(),seen=new Set(ids),queue=roots.slice(),maxFolders=200;
+  // Keep a focused search responsive even when a configured root contains a
+  // very large folder tree. The agent can still fall back to a global search.
+  var ids=roots.slice(),seen=new Set(ids),queue=roots.slice(),maxFolders=60;
   while(queue.length&&ids.length<maxFolders){
     var batch=queue.splice(0,4);
     var children=await Promise.all(batch.map(function(parent){

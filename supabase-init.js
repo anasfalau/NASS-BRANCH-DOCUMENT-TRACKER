@@ -169,11 +169,21 @@ var rowIds = [];
   await loadScript('utils.js');
   await loadScript('tracker.js');
   await loadScript('drive.js');
-  await loadScript('drive-agent.js');
   await loadScript('dashboard.js');
   await loadScript('admin.js');
   await loadScript('inbox.js');
   await loadScript('app.js');
+  // Task Agent is an optional feature; a missing or blocked script must never
+  // prevent the tracker itself from starting.
+  try {
+    await loadScript('drive-agent.js');
+  } catch (error) {
+    console.error('[Task Agent] Failed to load:', error);
+    const status = document.getElementById('ta-status');
+    const runButton = document.getElementById('ta-run');
+    if (status) status.textContent = 'Task Agent could not load. Refresh the page to try again.';
+    if (runButton) runButton.disabled = true;
+  }
   if (typeof _mlStartPolling === 'function') _mlStartPolling();
   // chat.js is lazy-loaded on first FAB click — see _nassAiLaunch in index.html
   if (typeof window.nassShowFab === 'function') window.nassShowFab();

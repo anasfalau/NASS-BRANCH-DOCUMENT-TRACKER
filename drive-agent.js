@@ -17,7 +17,10 @@
     var hits = document.getElementById('ta-hits');
     var output = document.getElementById('ta-output');
     var copy = document.getElementById('ta-copy');
+    var runButton = document.getElementById('ta-run');
     if (!task) { status.textContent = 'Describe the task first.'; return; }
+    if (runButton) runButton.disabled = true;
+    lastBrief = '';
     hits.innerHTML = '';
     output.textContent = '';
     copy.disabled = true;
@@ -53,6 +56,8 @@
       status.textContent = 'Reviewed ' + sources.length + ' likely precedent' + (sources.length === 1 ? '' : 's') + (collected ? ' · ' + collected.toLocaleString() + ' readable characters' : '');
     } catch (error) {
       status.textContent = error.message || 'Drive search failed. Try again.';
+    } finally {
+      if (runButton) runButton.disabled = false;
     }
   };
 
