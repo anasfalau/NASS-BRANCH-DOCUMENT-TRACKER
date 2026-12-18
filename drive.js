@@ -5,9 +5,15 @@ var _dsBreadcrumb=[];
 var _dsFolderMetaCache=new Map();
 function _dsJsArg(value){return "'"+String(value||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/[\r\n]/g,' ')+"'";}
 function _dsAttr(value){return _esc(value).replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function _dsRememberSearch(value){try{sessionStorage.setItem('nassDriveSearchQuery',String(value||''));}catch(_){} }
+function _dsRestoreSearch(){
+  var input=document.getElementById('ds-input');if(!input)return;
+  try{if(!input.value)input.value=sessionStorage.getItem('nassDriveSearchQuery')||'';}catch(_){}
+}
 function driveSearch(){
   var q=(document.getElementById('ds-input').value||'').trim();
   if(!q)return;
+  _dsRememberSearch(q);
   var resEl=document.getElementById('ds-results');
   resEl.innerHTML='<div class="ds-loading"><span class="ds-spinner"></span>Searching Google Drive…</div>';
   _dsBreadcrumb=[];_dsUpdateBreadcrumb();
@@ -228,6 +234,7 @@ function _dsRestoreSplit(){
   }catch(_){}
 }
 _dsRestoreSplit();
+_dsRestoreSearch();
 window.addEventListener('resize',function(){if(_dsRot!==0||_dsZoom!==1)_dsApplyTransform();_dsRestoreSplit();});
 function _dsBrowseFolder(folderId,folderName){
   var resEl=document.getElementById('ds-results');

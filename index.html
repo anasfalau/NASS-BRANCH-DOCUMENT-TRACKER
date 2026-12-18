@@ -540,7 +540,7 @@ if ('serviceWorker' in navigator) {
       </div>
       <div class="ds-search-bar" style="padding:14px 16px 8px;flex-shrink:0;border-bottom:1px solid var(--border-soft)">
         <label for="ds-input">Search connected Drive</label>
-        <input type="text" id="ds-input" class="ds-input" placeholder="Search by keyword, file name, reference…" onkeydown="if(event.key==='Enter')driveSearch()">
+        <input type="text" id="ds-input" class="ds-input" placeholder="Search by keyword, file name, reference…" oninput="_dsRememberSearch(this.value)" onkeydown="if(event.key==='Enter')driveSearch()">
         <button class="btn btn-navy ds-btn" onclick="driveSearch()">Search</button>
       </div>
       <div id="ds-breadcrumb" class="ds-breadcrumb" style="display:none"></div>
