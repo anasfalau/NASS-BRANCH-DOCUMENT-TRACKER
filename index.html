@@ -534,7 +534,12 @@ if ('serviceWorker' in navigator) {
 <div id="view-drivesearch" style="display:none;height:calc(100vh - 56px);overflow:hidden">
   <div class="ds-shell">
     <div class="ds-left">
+      <div class="ds-panel-heading">
+        <h1>Google Drive Search</h1>
+        <p>Find a file, inspect it, and trace its folder path.</p>
+      </div>
       <div class="ds-search-bar" style="padding:14px 16px 8px;flex-shrink:0;border-bottom:1px solid var(--border-soft)">
+        <label for="ds-input">Search connected Drive</label>
         <input type="text" id="ds-input" class="ds-input" placeholder="Search by keyword, file name, reference…" onkeydown="if(event.key==='Enter')driveSearch()">
         <button class="btn btn-navy ds-btn" onclick="driveSearch()">Search</button>
       </div>

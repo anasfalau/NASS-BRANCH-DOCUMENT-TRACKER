@@ -2,6 +2,9 @@
    DRIVE SEARCH — public entry point
    ================================================================ */
 var _dsBreadcrumb=[];
+var _dsFolderMetaCache=new Map();
+function _dsJsArg(value){return "'"+String(value||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/[\r\n]/g,' ')+"'";}
+function _dsAttr(value){return _esc(value).replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function driveSearch(){
   var q=(document.getElementById('ds-input').value||'').trim();
   if(!q)return;
@@ -11,24 +14,44 @@ function driveSearch(){
   _gwithToken(async function(){
     try{
       var files=await _dsMultiQuery(q);
-      var folderMap=await _dsFetchFolderNames(files);
-      _dsRenderResults(files,q,null,folderMap);
+      var folderPaths=await _dsFetchFolderPaths(files);
+      _dsRenderResults(files,q,null,folderPaths);
     }catch(e){resEl.innerHTML='<div class="ds-empty-state" style="color:#c0392b">Search failed: '+_esc(e.message)+'</div>';console.error('[DriveSearch]',e);}
   });
 }
-async function _dsFetchFolderNames(files){
-  var parentIds=[];var seen=new Set();
-  files.forEach(function(f){(f.parents||[]).forEach(function(pid){if(!seen.has(pid)){seen.add(pid);parentIds.push(pid);}});});
-  if(!parentIds.length||!_gTok)return{};
-  var hdr={'Authorization':'Bearer '+_gTok};
-  var results=await Promise.all(parentIds.map(function(pid){
-    return fetch('https://www.googleapis.com/drive/v3/files/'+pid+'?fields=id,name',{headers:hdr})
-      .then(function(r){return r.json();}).catch(function(){return null;});
-  }));
-  var map={};results.forEach(function(r){if(r&&r.id&&r.name)map[r.id]=r.name;});
-  return map;
+async function _dsFetchFolderPaths(files){
+  var queue=[],seen=new Set();
+  files.forEach(function(file){
+    if(file.mimeType==='application/vnd.google-apps.folder'&&file.id)_dsFolderMetaCache.set(file.id,file);
+    (file.parents||[]).forEach(function(id){if(id&&!seen.has(id)){seen.add(id);queue.push(id);}});
+  });
+  for(var depth=0;depth<12&&queue.length;depth++){
+    var batch=queue.filter(function(id){return !_dsFolderMetaCache.has(id);}).slice(0,60);
+    if(!batch.length)break;
+    var results=await _gLimitedMap(batch,6,function(id){
+      return _gDriveJson(_gDriveUrl('files/'+encodeURIComponent(id),{fields:'id,name,parents',supportsAllDrives:true})).catch(function(){return null;});
+    });
+    results.forEach(function(meta){
+      if(!meta||!meta.id)return;
+      _dsFolderMetaCache.set(meta.id,meta);
+      (meta.parents||[]).forEach(function(parent){if(parent&&!seen.has(parent)){seen.add(parent);queue.push(parent);}});
+    });
+  }
+  var paths=new Map();
+  files.forEach(function(file){
+    var path=[],parent=(file.parents||[])[0],visited=new Set();
+    while(parent&&!visited.has(parent)&&path.length<12){
+      visited.add(parent);
+      var meta=_dsFolderMetaCache.get(parent);
+      if(!meta)break;
+      path.unshift({id:meta.id,name:meta.name||'Unnamed folder'});
+      parent=(meta.parents||[])[0];
+    }
+    paths.set(file.id,path);
+  });
+  return paths;
 }
-function _dsRenderResults(files,q,folderLabel,folderMap,browsePath){
+function _dsRenderResults(files,q,folderLabel,folderPaths,browsePath){
   var resEl=document.getElementById('ds-results');
   if(!files.length){resEl.innerHTML='<div class="ds-empty-state">No documents found'+(q?' for "'+_esc(q)+'"':'')+'.</div>';return;}
   var folders=files.filter(function(f){return f.mimeType==='application/vnd.google-apps.folder';});
@@ -49,22 +72,24 @@ function _dsRenderResults(files,q,folderLabel,folderMap,browsePath){
     var safeLink=(f.webViewLink||'').replace(/'/g,'');
     var safeId=f.id.replace(/'/g,'');
     var safeMime=(f.mimeType||'').replace(/'/g,'');
-    var parentId=(f.parents&&f.parents[0])||'';
-    var folderName=folderMap&&parentId?folderMap[parentId]||'':'';
-    if(!folderName&&browsePath)folderName=browsePath;
+    var filePath=folderPaths&&folderPaths.get(f.id)||[];
+    if(!filePath.length&&browsePath)filePath=_dsBreadcrumb.slice();
+    var folderName=filePath.map(function(segment){return segment.name;}).join(' › ');
+    var pathSegments=filePath.map(function(segment){return'<button type="button" class="ds-path-link" onclick="event.stopPropagation();_dsBrowseFolder('+_dsJsArg(segment.id)+','+_dsJsArg(segment.name)+')">'+_esc(segment.name)+'</button>';}).join('<span class="ds-path-sep">›</span>');
+    var pathHtml='<div class="ds-file-path" title="'+_dsAttr(filePath.map(function(segment){return segment.name;}).concat([f.name]).join(' / '))+'">'+(pathSegments||'<span class="ds-path-muted">Drive location</span>')+'<span class="ds-path-sep">›</span><span class="ds-path-current">'+_esc(f.name)+'</span></div>';
     var safeFolderName=folderName.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
     if(item.isFolder){
       return'<div class="ds-item" style="cursor:default">'+
         '<span class="ds-icon">'+icon+'</span>'+
         '<div class="ds-info"><div class="ds-name">'+_esc(f.name)+'</div>'+
-        '<div class="ds-meta"><span class="ds-type-badge">Folder</span></div></div>'+
+        '<div class="ds-meta"><span class="ds-type-badge">Folder</span></div>'+pathHtml+'</div>'+
         '<div class="ds-actions"><button class="ds-folder-browse-btn" onclick="_dsBrowseFolder(\''+safeId+'\',\''+safeName+'\')">Browse</button></div></div>';
     }
     return'<div class="ds-item" id="dsi-'+safeId+'" onclick="_dsOpenPreview(\''+safeId+'\',\''+safeName+'\',\''+safeMime+'\',\''+safeLink+'\',\''+safeFolderName+'\')" style="cursor:pointer">'+
       '<span class="ds-icon">'+icon+'</span>'+
       '<div class="ds-info">'+
         '<div class="ds-name">'+(q?_dsHighlight(_esc(f.name),q):_esc(f.name))+'</div>'+
-        '<div class="ds-meta">'+(date||'')+(sz?' · '+sz:'')+' · <span class="ds-type-badge">'+typeLabel+'</span></div>'+
+        '<div class="ds-meta">'+(date||'')+(sz?' · '+sz:'')+' · <span class="ds-type-badge">'+typeLabel+'</span></div>'+pathHtml+
       '</div>'+
       '<div class="ds-actions"><a class="ds-open-btn" href="'+_esc(f.webViewLink||'')+'" target="_blank" onclick="event.stopPropagation()">Open</a></div></div>';
   }).join('');
@@ -163,16 +188,25 @@ window.addEventListener('resize',function(){if(_dsRot!==0||_dsZoom!==1)_dsApplyT
 function _dsBrowseFolder(folderId,folderName){
   var resEl=document.getElementById('ds-results');
   resEl.innerHTML='<div class="ds-loading"><span class="ds-spinner"></span>Loading folder…</div>';
-  _dsBreadcrumb.push({id:folderId,name:folderName});_dsUpdateBreadcrumb();
+  var trail=[],current=_dsFolderMetaCache.get(folderId),visited=new Set();
+  while(current&&current.id&&!visited.has(current.id)&&trail.length<12){
+    visited.add(current.id);trail.unshift({id:current.id,name:current.name||folderName});
+    current=_dsFolderMetaCache.get((current.parents||[])[0]);
+  }
+  if(trail.length)_dsBreadcrumb=trail;
+  else if(!_dsBreadcrumb.length||_dsBreadcrumb[_dsBreadcrumb.length-1].id!==folderId)_dsBreadcrumb.push({id:folderId,name:folderName});
+  _dsUpdateBreadcrumb();
   _gwithToken(async function(){
     try{
-      var flds='files(id,name,mimeType,modifiedTime,webViewLink,size)';
+      var flds='files(id,name,mimeType,modifiedTime,webViewLink,size,parents)';
       var tail='&fields='+flds+'&pageSize=100&supportsAllDrives=true&includeItemsFromAllDrives=true&orderBy=folder,name';
       var hdr={'Authorization':'Bearer '+_gTok};
       var res=await fetch('https://www.googleapis.com/drive/v3/files?q='+encodeURIComponent("'"+folderId+"' in parents and trashed=false")+tail,{headers:hdr});
       var data=await res.json();
+      var files=data.files||[];
+      var folderPaths=await _dsFetchFolderPaths(files);
       var bcrumb=_dsBreadcrumb.map(function(s){return s.name;}).join(' › ');
-      _dsRenderResults(data.files||[],null,_esc(folderName)+' — '+(data.files||[]).length+' item'+((data.files||[]).length===1?'':'s'),null,bcrumb);
+      _dsRenderResults(files,null,_esc(folderName)+' — '+files.length+' item'+(files.length===1?'':'s'),folderPaths,bcrumb);
     }catch(e){resEl.innerHTML='<div class="ds-empty-state" style="color:#c0392b">Failed to load folder: '+_esc(e.message)+'</div>';}
   });
 }
