@@ -20,7 +20,7 @@ function driveSearch(){
   resEl.innerHTML='<div class="ds-loading"><span class="ds-spinner"></span>Searching Google Drive…</div>';
   resEl.scrollTop=0;
   _dsShowPreviewPlaceholder();
-  _dsBreadcrumb=[];_dsUpdateBreadcrumb();
+  _dsBreadcrumb=[];_dsBack();_dsUpdateBreadcrumb();
   _gwithToken(async function(){
     try{
       var files=await _dsMultiQuery(q);
@@ -76,50 +76,96 @@ async function _dsFetchFolderPaths(files){
   });
   return paths;
 }
+var _dsItems=[],_dsSelected=-1,_dsFilters={type:'',direction:'',date:''};
+function _dsPathText(item){return item.path.map(function(p){return p.name;}).concat(item.file.name).join(' / ');}
 function _dsRenderResults(files,q,folderLabel,folderPaths,browsePath){
-  var resEl=document.getElementById('ds-results');
-  if(!files.length){resEl.innerHTML='<div class="ds-empty-state">No documents found'+(q?' for "'+_esc(q)+'"':'')+'.</div>';return;}
-  var folders=files.filter(function(f){return f.mimeType==='application/vnd.google-apps.folder';});
-  var docs=files.filter(function(f){return f.mimeType!=='application/vnd.google-apps.folder';});
-  var dsTerms=q?_dsTerms(q):[];
-  var idf=dsTerms.length?_computeIDF(dsTerms,docs.map(function(f){return f.name;})):{};
-  var scored=docs.map(function(f){return{f:f,score:dsTerms.length?_dsScoreIDF(dsTerms,idf,f.name,f.mimeType):0};});
-  scored.sort(function(a,b){return b.score-a.score;});
-  var allItems=folders.map(function(f){return{f:f,isFolder:true};}).concat(scored.map(function(x){return{f:x.f,isFolder:false};}));
-  var total=allItems.length;
-  var label=folderLabel||(total+' result'+(total===1?'':'s')+(q?' for "'+_esc(q)+'"':''));
-  resEl.innerHTML='<div class="ds-count">'+label+'</div>'+allItems.map(function(item){
-    var f=item.f;var icon=_dsIcon(f.mimeType);
-    var date=f.modifiedTime?new Date(f.modifiedTime).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'';
-    var sz=f.size?_dsFmtSize(+f.size):'';
-    var typeLabel=_dsMimeLabel(f.mimeType);
-    var safeName=f.name.replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');
-    var safeLink=(f.webViewLink||'').replace(/'/g,'');
-    var safeId=f.id.replace(/'/g,'');
-    var safeMime=(f.mimeType||'').replace(/'/g,'');
-    var filePath=folderPaths&&folderPaths.get(f.id)||[];
-    if(!filePath.length&&browsePath)filePath=_dsBreadcrumb.slice();
-    var folderName=filePath.map(function(segment){return segment.name;}).join(' › ');
-    var pathSegments=filePath.map(function(segment){return(segment.id?'<button type="button" class="ds-path-link" onclick="event.stopPropagation();_dsBrowseFolder('+_dsJsArg(segment.id)+','+_dsJsArg(segment.name)+')">'+_esc(segment.name)+'</button>':'<span class="ds-path-root">'+_esc(segment.name)+'</span>');}).join('<span class="ds-path-sep">›</span>');
-    var fullPath=filePath.map(function(segment){return segment.name;}).concat([f.name]).join(' / ');
-    var pathHtml='<div class="ds-file-path" title="'+_dsAttr(fullPath)+'"><span class="ds-file-path-label">Drive path</span><span class="ds-file-path-value">'+(pathSegments||'<span class="ds-path-muted">Location unavailable</span>')+'<span class="ds-path-sep">›</span><span class="ds-path-current">'+_esc(f.name)+'</span></span></div>';
-    var safeFolderName=folderName.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-    if(item.isFolder){
-      return'<div class="ds-item" style="cursor:default">'+
-        '<span class="ds-icon">'+icon+'</span>'+
-        '<div class="ds-info"><div class="ds-name">'+_esc(f.name)+'</div>'+
-        '<div class="ds-meta"><span class="ds-type-badge">Folder</span></div>'+pathHtml+'</div>'+
-        '<div class="ds-actions"><button class="ds-folder-browse-btn" onclick="_dsBrowseFolder(\''+safeId+'\',\''+safeName+'\')">Browse</button></div></div>';
-    }
-    return'<div class="ds-item" id="dsi-'+safeId+'" onclick="_dsOpenPreview(\''+safeId+'\',\''+safeName+'\',\''+safeMime+'\',\''+safeLink+'\',\''+safeFolderName+'\')" style="cursor:pointer">'+
-      '<span class="ds-icon">'+icon+'</span>'+
-      '<div class="ds-info">'+
-        '<div class="ds-name">'+(q?_dsHighlight(_esc(f.name),q):_esc(f.name))+'</div>'+
-        '<div class="ds-meta">'+(date||'')+(sz?' · '+sz:'')+' · <span class="ds-type-badge">'+typeLabel+'</span></div>'+pathHtml+
-      '</div>'+
-      '<div class="ds-actions"><a class="ds-open-btn" href="'+_esc(f.webViewLink||'')+'" target="_blank" onclick="event.stopPropagation()">Open</a></div></div>';
-  }).join('');
+  _dsItems=files.map(function(f){return {file:f,path:(folderPaths&&folderPaths.get(f.id))||(browsePath?_dsBreadcrumb.slice():[])};});
+  var terms=q?_dsTerms(q):[],idf=_computeIDF(terms,files.map(function(f){return f.name;}));
+  _dsItems.sort(function(a,b){return Number(b.file.mimeType==='application/vnd.google-apps.folder')-Number(a.file.mimeType==='application/vnd.google-apps.folder')||_dsScoreIDF(terms,idf,b.file.name,b.file.mimeType)-_dsScoreIDF(terms,idf,a.file.name,a.file.mimeType);});
+  _dsSelected=-1;
+  _dsPaintResults(folderLabel);
 }
+function _dsVisible(item){
+  var f=item.file,kind=_dsMimeLabel(f.mimeType||''),path=_dsPathText(item);
+  if(_dsFilters.type&&kind!==_dsFilters.type)return false;
+  if(_dsFilters.direction&&!path.toLowerCase().includes(_dsFilters.direction))return false;
+  if(_dsFilters.date){
+    var cutoff=Date.now()-Number(_dsFilters.date)*86400000;
+    if(!f.modifiedTime||new Date(f.modifiedTime).getTime()<cutoff)return false;
+  }
+  return true;
+}
+function _dsPaintResults(folderLabel){
+  var el=document.getElementById('ds-results');if(!el)return;
+  var visible=_dsItems.filter(_dsVisible);
+  el.innerHTML='<div class="ds-count">'+(folderLabel||visible.length+' results')+'</div>';
+  if(!visible.length){el.insertAdjacentHTML('beforeend','<div class="ds-empty-state">No matching files.</div>');return;}
+  visible.forEach(function(item){
+    var f=item.file,i=_dsItems.indexOf(item),card=document.createElement('button');
+    card.type='button';card.className='ds-result-card'+(i===_dsSelected?' is-selected':'');
+    card.dataset.index=i;
+    var date=f.modifiedTime?new Date(f.modifiedTime).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'';
+    card.innerHTML='<span class="ds-result-icon">'+_dsIcon(f.mimeType||'')+'</span><span class="ds-result-info"><span class="ds-result-name">'+_esc(f.name)+'</span><span class="ds-result-meta">'+_esc(date)+' · '+_esc(_dsMimeLabel(f.mimeType||''))+'</span></span>';
+    card.addEventListener('click',function(){
+      if(f.mimeType==='application/vnd.google-apps.folder'){_dsBrowseFolder(f.id,f.name);return;}
+      _dsSelect(i);
+    });
+    el.appendChild(card);
+  });
+}
+function _dsSelect(i){
+  var item=_dsItems[i];if(!item||item.file.mimeType==='application/vnd.google-apps.folder')return;
+  _dsSelected=i;
+  document.querySelectorAll('.ds-result-card').forEach(function(c){c.classList.toggle('is-selected',Number(c.dataset.index)===i);});
+  var f=item.file;
+  _dsOpenPreview(f.id,f.name,f.mimeType,f.webViewLink||'',item.path.map(function(p){return p.name;}).join(' › '));
+  var shell=document.getElementById('ds-shell');if(shell)shell.classList.add('ds-has-selection');
+  var panel=document.getElementById('ds-preview-panel'),bar=panel.querySelector('.ds-preview-bar');
+  if(!bar)return;
+  var info=document.createElement('div');info.className='ds-document-info';
+  var path=document.createElement('div');path.className='ds-document-path';
+  if(!item.path.length)path.textContent='Location unavailable';
+  item.path.forEach(function(p,n){
+    if(n)path.appendChild(document.createTextNode(' › '));
+    if(p.id){var link=document.createElement('button');link.type='button';link.className='ds-path-link';link.textContent=p.name;link.onclick=function(){_dsBack();_dsBrowseFolder(p.id,p.name);};path.appendChild(link);}
+    else path.appendChild(document.createTextNode(p.name));
+  });
+  info.appendChild(path);
+  var actions=document.createElement('div');actions.className='ds-document-actions';
+  function button(label,fn,disabled){var b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=!!disabled;b.addEventListener('click',fn);actions.appendChild(b);}
+  var indices=_dsItems.map(function(x,n){return _dsVisible(x)&&x.file.mimeType!=='application/vnd.google-apps.folder'?n:-1;}).filter(function(n){return n>=0;});
+  var pos=indices.indexOf(i);
+  button('‹ Prev',function(){_dsSelect(indices[pos-1]);},pos<=0);
+  button('Next ›',function(){_dsSelect(indices[pos+1]);},pos<0||pos>=indices.length-1);
+  button('Copy path',async function(e){
+    var b=e.currentTarget;
+    try{await navigator.clipboard.writeText(_dsPathText(item));b.textContent='Copied';}
+    catch(_){window.prompt('Copy file path',_dsPathText(item));}
+  },!item.path.length);
+  var details=document.createElement('details');details.className='ds-document-details';
+  var summary=document.createElement('summary');summary.textContent='Details';details.appendChild(summary);
+  var body=document.createElement('div');body.className='ds-details-body';
+  [['Name',f.name],['Type',_dsMimeLabel(f.mimeType||'')],['Size',f.size?_dsFmtSize(Number(f.size)):'Unavailable'],['Modified',f.modifiedTime?new Date(f.modifiedTime).toLocaleDateString('en-GB'):'Unavailable'],['Location',_dsPathText(item)]].forEach(function(pair){
+    var row=document.createElement('div'),label=document.createElement('strong');label.textContent=pair[0]+'  ';row.appendChild(label);row.appendChild(document.createTextNode(pair[1]));body.appendChild(row);
+  });
+  var parent=item.path.slice().reverse().find(function(p){return p.id;});
+  if(parent){var open=document.createElement('button');open.textContent='Browse folder';open.onclick=function(){_dsBrowseFolder(parent.id,parent.name);};body.appendChild(open);}
+  details.appendChild(body);actions.appendChild(details);info.appendChild(actions);
+  bar.insertAdjacentElement('afterend',info);
+  var back=document.createElement('button');back.className='ds-mobile-back';back.textContent='‹ Results';back.onclick=_dsBack;bar.prepend(back);
+}
+function _dsBack(){var shell=document.getElementById('ds-shell');if(shell)shell.classList.remove('ds-has-selection');}
+function _dsSetFilter(key,value){_dsFilters[key]=value;_dsPaintResults();}
+document.addEventListener('keydown',function(e){
+  var shell=document.getElementById('ds-shell');
+  if(!shell||!shell.getClientRects().length||e.target.closest('input,select,textarea,summary,iframe')||(e.target.closest('button')&&!e.target.closest('.ds-result-card')))return;
+  if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
+  var ids=_dsItems.map(function(x,i){return _dsVisible(x)&&x.file.mimeType!=='application/vnd.google-apps.folder'?i:-1;}).filter(function(i){return i>=0;});
+  if(!ids.length)return;
+  e.preventDefault();var pos=ids.indexOf(_dsSelected);
+  var next=pos<0?0:Math.min(ids.length-1,Math.max(0,pos+(e.key==='ArrowDown'?1:-1)));
+  _dsSelect(ids[next]);var card=document.querySelector('.ds-result-card[data-index="'+ids[next]+'"]');if(card)card.scrollIntoView({block:'nearest'});
+});
 var _dsRot=0,_dsZoom=1,_dsExpanded=false;
 var _dsResizeMove=null,_dsResizeEnd=null;
 var _dsExpandSvg='<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>';
@@ -257,6 +303,7 @@ _dsRestoreSplit();
 _dsRestoreSearch();
 window.addEventListener('resize',function(){if(_dsRot!==0||_dsZoom!==1)_dsApplyTransform();_dsRestoreSplit();});
 function _dsBrowseFolder(folderId,folderName){
+  _dsBack();_dsShowPreviewPlaceholder();
   var resEl=document.getElementById('ds-results');
   resEl.innerHTML='<div class="ds-loading"><span class="ds-spinner"></span>Loading folder…</div>';
   var trail=[],current=_dsFolderMetaCache.get(folderId),visited=new Set();

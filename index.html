@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" href="./NN-logo-transparent.png">
 <link rel="apple-touch-icon" href="./NN-logo.png">
 <title>NASS Branch &mdash; Workflow Tracker</title>
-<link rel="stylesheet" href="style.css?v=20261218-drive-path-fix">
+<link rel="stylesheet" href="style.css?v=20261226-drive-ui">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -543,6 +543,12 @@ if ('serviceWorker' in navigator) {
         <input type="text" id="ds-input" class="ds-input" placeholder="Search by keyword, file name, reference…" oninput="_dsRememberSearch(this.value)" onkeydown="if(event.key==='Enter')driveSearch()">
         <button class="btn btn-navy ds-btn" onclick="driveSearch()">Search</button>
       </div>
+      <details class="ds-filter-panel">
+        <summary>Filters</summary>
+        <label>File type <select onchange="_dsSetFilter('type',this.value)"><option value="">All types</option><option>PDF</option><option>Document</option><option>Spreadsheet</option><option>Presentation</option></select></label>
+        <label>Folder <select onchange="_dsSetFilter('direction',this.value)"><option value="">All folders</option><option value="incoming">Incoming</option><option value="outgoing">Outgoing</option></select></label>
+        <label>Modified <select onchange="_dsSetFilter('date',this.value)"><option value="">Any time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="365">Last year</option></select></label>
+      </details>
       <div id="ds-breadcrumb" class="ds-breadcrumb" style="display:none"></div>
       <div id="ds-results" class="ds-results" style="padding:10px 10px 16px;overflow-y:auto;flex:1">
         <div class="ds-empty-state">Enter a search term to find documents in Google Drive.</div>
