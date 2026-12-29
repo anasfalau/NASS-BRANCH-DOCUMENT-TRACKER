@@ -167,11 +167,13 @@ document.addEventListener('keydown',function(e){
   var next=pos<0?0:Math.min(ids.length-1,Math.max(0,pos+(e.key==='ArrowDown'?1:-1)));
   _dsSelect(ids[next]);var card=document.querySelector('.ds-result-card[data-index="'+ids[next]+'"]');if(card)card.scrollIntoView({block:'nearest'});
 });
-var _dsRot=0,_dsZoom=1,_dsExpanded=false;
+var _dsRot=0,_dsZoom=1,_dsExpanded=false,_dsPdfUrl=null,_dsPreviewRequest=0;
 var _dsResizeMove=null,_dsResizeEnd=null;
 var _dsExpandSvg='<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>';
 var _dsCollapseSvg='<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="10" y1="14" x2="3" y2="21"/><line x1="21" y1="3" x2="14" y2="10"/>';
 function _dsResetState(){
+  _dsPreviewRequest++;
+  if(_dsPdfUrl){URL.revokeObjectURL(_dsPdfUrl);_dsPdfUrl=null;}
   _dsRot=0;_dsZoom=1;
 
 }
@@ -214,6 +216,7 @@ function _dsOpenPreview(id,name,mimeType,webViewLink,folderPath){
   }
   var isPreviewable=mimeType!=='application/vnd.google-apps.folder';
   var dlUrl='https://drive.google.com/uc?export=download&id='+id;
+  var isPdf=mimeType==='application/pdf'||/\.pdf$/i.test(name);
   panel.innerHTML='<div class="ds-preview-bar">'+
     '<div class="ds-preview-title-wrap">'+
       '<span class="ds-preview-title">'+_esc(name)+'</span>'+
@@ -237,8 +240,32 @@ function _dsOpenPreview(id,name,mimeType,webViewLink,folderPath){
     '</div>'+
   '</div>'+
   (isPreviewable
-    ?'<div class="ds-preview-workspace"><div id="ds-iframe-wrap" style="flex:1;overflow:auto;position:relative;min-height:0"><iframe id="ds-iframe" src="'+previewUrl+'" allowfullscreen sandbox="allow-scripts allow-same-origin allow-forms allow-popups" style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;transform-origin:center center"></iframe></div></div>'
+    ?'<div class="ds-preview-workspace"><div id="ds-iframe-wrap" style="flex:1;overflow:auto;position:relative;min-height:0">'+(isPdf?'':'<iframe id="ds-iframe" src="'+previewUrl+'" allowfullscreen sandbox="allow-scripts allow-same-origin allow-forms allow-popups" style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;transform-origin:center center"></iframe>')+'</div></div>'
     :'<div class="ds-preview-placeholder" style="flex:1"><svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg><div>Preview not available for this file type.</div><a href="'+_esc(webViewLink||'')+'" target="_blank" class="btn btn-navy" style="font-size:12px;padding:8px 18px">Open in Drive</a></div>');
+  if(isPdf)_dsLoadPdf(id);
+}
+async function _dsLoadPdf(id){
+  var request=++_dsPreviewRequest,wrap=document.getElementById('ds-iframe-wrap');
+  if(!wrap)return;
+  wrap.innerHTML='<div class="ds-loading"><span class="ds-spinner"></span>Loading PDF…</div>';
+  try{
+    var res=await fetch(_gDriveUrl('files/'+encodeURIComponent(id),{alt:'media',supportsAllDrives:true}),{headers:{Authorization:'Bearer '+_gTok}});
+    if(res.status===401){_gTok=null;throw new Error('Your Google Drive session expired. Search again to reconnect.');}
+    if(!res.ok)throw new Error('Google Drive could not load this PDF ('+res.status+').');
+    var blob=await res.blob();
+    if(request!==_dsPreviewRequest)return;
+    _dsPdfUrl=URL.createObjectURL(new Blob([blob],{type:'application/pdf'}));
+    var frame=document.createElement('iframe');frame.id='ds-iframe';frame.title='PDF preview';
+    frame.style.cssText='position:absolute;top:0;left:0;width:100%;height:100%;border:none;transform-origin:center center';
+    frame.src=_dsPdfUrl;wrap.replaceChildren(frame);
+    _dsApplyTransform();
+  }catch(error){
+    if(request!==_dsPreviewRequest)return;
+    wrap.replaceChildren();
+    var message=document.createElement('div');message.className='ds-empty-state';message.textContent=error.message;
+    var link=document.createElement('a');link.href='https://drive.google.com/file/d/'+encodeURIComponent(id)+'/view';link.target='_blank';link.rel='noopener';link.textContent='Open in Google Drive';
+    message.appendChild(document.createElement('br'));message.appendChild(link);wrap.appendChild(message);
+  }
 }
 function _dsRotate(delta){
   _dsRot=(_dsRot+delta+360)%360;
@@ -247,16 +274,6 @@ function _dsRotate(delta){
 function _dsZoomFn(delta){
   _dsZoom=Math.min(3,Math.max(0.25,_dsZoom+delta));
   _dsApplyTransform();
-}
-function _dsSetFocus(enabled){
-  _dsExpanded=enabled;
-  var shell=document.querySelector('.ds-shell');
-  if(shell)shell.classList.toggle('ds-preview-expanded',enabled);
-  document.body.classList.toggle('ds-focus-view',enabled);
-  var btn=document.getElementById('ds-expand-btn'),icon=document.getElementById('ds-expand-icon');
-  if(btn){btn.title=enabled?'Exit Focus View':'Focus View';btn.setAttribute('aria-label',btn.title);btn.setAttribute('aria-pressed',String(enabled));}
-  if(icon)icon.innerHTML=enabled?_dsCollapseSvg:_dsExpandSvg;
-  requestAnimationFrame(_dsApplyTransform);
 }
 function _dsPlaceFocusActions(){
   var bar=document.querySelector('.ds-preview-bar'),info=document.querySelector('.ds-document-info');
