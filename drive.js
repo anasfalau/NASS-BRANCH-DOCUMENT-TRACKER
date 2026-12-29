@@ -167,7 +167,7 @@ document.addEventListener('keydown',function(e){
   var next=pos<0?0:Math.min(ids.length-1,Math.max(0,pos+(e.key==='ArrowDown'?1:-1)));
   _dsSelect(ids[next]);var card=document.querySelector('.ds-result-card[data-index="'+ids[next]+'"]');if(card)card.scrollIntoView({block:'nearest'});
 });
-var _dsRot=0,_dsZoom=1,_dsExpanded=false,_dsPdfUrl=null,_dsPreviewRequest=0,_dsPdfDoc=null,_dsRenderTask=0;
+var _dsRot=0,_dsZoom=0.75,_dsExpanded=false,_dsPdfUrl=null,_dsPreviewRequest=0,_dsPdfDoc=null,_dsRenderTask=0;
 var _dsResizeMove=null,_dsResizeEnd=null;
 var _dsExpandSvg='<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>';
 var _dsCollapseSvg='<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="10" y1="14" x2="3" y2="21"/><line x1="21" y1="3" x2="14" y2="10"/>';
@@ -176,7 +176,7 @@ function _dsResetState(){
   _dsRenderTask++;
   if(_dsPdfDoc){_dsPdfDoc.destroy();_dsPdfDoc=null;}
   if(_dsPdfUrl){URL.revokeObjectURL(_dsPdfUrl);_dsPdfUrl=null;}
-  _dsRot=0;_dsZoom=1;
+  _dsRot=0;_dsZoom=0.75;
 
 }
 function _dsApplyTransform(){
@@ -236,7 +236,7 @@ function _dsOpenPreview(id,name,mimeType,webViewLink,folderPath){
       '<button class="pdf-rot-btn" onclick="_dsRotate(90)" title="Rotate right">↻</button>'+
       '<span class="pdf-zoom-group">'+
         '<button class="pdf-rot-btn pdf-zoom-btn" onclick="_dsZoomFn(-0.25)" title="Zoom out">&#8722;</button>'+
-        '<span id="ds-zoom-lbl" class="pdf-zoom-lbl">100%</span>'+
+        '<span id="ds-zoom-lbl" class="pdf-zoom-lbl">75%</span>'+
         '<button class="pdf-rot-btn pdf-zoom-btn" onclick="_dsZoomFn(+0.25)" title="Zoom in">&#43;</button>'+
       '</span>'+
       '<button class="pdf-rot-btn pdf-expand-btn" id="ds-expand-btn" onclick="_dsToggleExpand()" title="Focus View" aria-label="Focus View" aria-pressed="false">'+
@@ -254,6 +254,7 @@ function _dsOpenPreview(id,name,mimeType,webViewLink,folderPath){
     :'<div class="ds-preview-placeholder" style="flex:1"><svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg><div>Preview not available for this file type.</div><a href="'+_esc(webViewLink||'')+'" target="_blank" class="btn btn-navy" style="font-size:12px;padding:8px 18px">Open in Drive</a></div>');
   if(isPdf)_dsLoadPdf(id);
   else if(isWord)_dsLoadWord(id);
+  else if(isPreviewable)requestAnimationFrame(_dsApplyTransform);
 }
 var _dsWordLibraries;
 function _dsLoadWordLibraries(){
