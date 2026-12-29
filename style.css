@@ -1677,3 +1677,8 @@ body.ds-focus-view .ds-details-body{right:0;min-width:240px}
 
 .ds-pdf-pages{display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px;box-sizing:border-box;background:#202124;overflow:auto!important}
 .ds-pdf-pages canvas{display:block;flex:none;background:white;box-shadow:0 2px 8px #0006}
+
+.ds-word-pages{background:#202124;overflow:auto!important;padding:16px;box-sizing:border-box}
+.ds-word-pages #ds-word-content{transform-origin:top center}
+.ds-word-pages .docx-wrapper{background:transparent!important;padding:0!important}
+.ds-word-pages .docx-wrapper>section.docx{box-shadow:0 2px 8px #0006;margin-bottom:16px}
