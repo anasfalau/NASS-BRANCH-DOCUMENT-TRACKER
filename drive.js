@@ -232,7 +232,6 @@ function _dsOpenPreview(id,name,mimeType,webViewLink,folderPath){
   panel.innerHTML='<div class="ds-preview-bar">'+
     '<div class="ds-preview-title-wrap">'+
       '<span class="ds-preview-title">'+_esc(name)+'</span>'+
-+
     '</div>'+
     '<div class="pdf-panel-actions">'+
       '<button class="pdf-rot-btn" onclick="_dsRotate(-90)" title="Rotate left">↺</button>'+

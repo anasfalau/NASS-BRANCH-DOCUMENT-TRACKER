@@ -6,8 +6,8 @@
 //    • Offline fallback → serve cached index.html + post message
 // ================================================================
 
-const CACHE   = 'nass-tracker-v44';
-const OFFLINE = 'nass-offline-v44';
+const CACHE   = 'nass-tracker-v45';
+const OFFLINE = 'nass-offline-v45';
 
 const APP_SHELL = [
   './',
@@ -16,16 +16,16 @@ const APP_SHELL = [
   './vendor/docx/docx-preview.min.js',
   './vendor/pdfjs/pdf.min.mjs',
   './vendor/pdfjs/pdf.worker.min.mjs',
-  './style.css?v=20261229-word-preview',
+  './style.css?v=20261229-preview-layout',
   './config.js',
   './utils.js',
   './tracker.js',
-  './drive.js?v=20261229-word-preview',
+  './drive.js?v=20261229-preview-layout',
   './drive-agent.js',
   './dashboard.js',
   './admin.js',
   './inbox.js',
-  './app.js?v=20261229-word-preview',
+  './app.js?v=20261229-preview-layout',
   './chat.js',
   './messenger.js',
   './supabase-init.js',
