@@ -1689,3 +1689,18 @@ body.ds-focus-view .ds-details-body{right:0;min-width:240px}
 .ds-right .ds-preview-workspace{background:var(--bg-pdf)}
 body.ds-focus-view .ds-right .ds-preview-bar{padding:5px 12px}
 @media(max-width:800px){.ds-right .ds-preview-bar{padding:8px;gap:6px}.ds-right .pdf-panel-actions{gap:5px}}
+
+/* Document reader */
+.ds-reader-toolbar{display:flex;align-items:center;gap:8px;padding:8px 14px;background:#303234;color:#e8eaed;flex-shrink:0;font-size:12px}
+.ds-reader-toolbar button,.ds-reader-toolbar input{color:inherit;background:#414346;border:1px solid #626568;border-radius:6px;padding:5px 9px;font:inherit}
+.ds-reader-toolbar button{cursor:pointer}
+.ds-reader-toolbar input{width:48px;text-align:center}
+.ds-reader-toolbar button:focus-visible,.ds-thumb:focus-visible{outline:2px solid #8ab4f8}
+#ds-thumbnails{width:136px;flex-shrink:0;overflow:auto;background:#242526;padding:12px 8px;box-sizing:border-box}
+#ds-thumbnails[hidden]{display:none}
+.ds-thumb{display:flex;align-items:center;gap:6px;width:100%;padding:6px 3px;margin-bottom:8px;background:transparent;color:#ddd;border:0;cursor:pointer;font-size:11px}
+.ds-thumb canvas{max-width:100px;height:auto;background:white;border:2px solid transparent;border-radius:4px}
+.ds-thumb.active canvas{border-color:#8ab4f8}
+.ds-pdf-pages{align-items:safe center}
+.ds-pdf-pages canvas{max-width:none;scroll-margin-top:12px}
+@media(max-width:800px){#ds-thumbnails{width:102px}.ds-thumb canvas{max-width:72px}}

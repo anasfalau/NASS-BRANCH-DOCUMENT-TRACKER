@@ -177,6 +177,7 @@ function _dsResetState(){
   if(_dsPdfDoc){_dsPdfDoc.destroy();_dsPdfDoc=null;}
   if(_dsPdfUrl){URL.revokeObjectURL(_dsPdfUrl);_dsPdfUrl=null;}
   _dsRot=0;_dsZoom=0.75;
+  _dsCurrentPage=1;
 
 }
 function _dsApplyTransform(){
@@ -249,14 +250,16 @@ function _dsOpenPreview(id,name,mimeType,webViewLink,folderPath){
     '</div>'+
   '</div>'+
   '<div class="ds-tracker-title">'+_esc(name)+'</div>'+
+  (isPdf?'<div class="ds-reader-toolbar"><button type="button" onclick="_dsToggleThumbs()" title="Toggle page thumbnails" aria-label="Toggle page thumbnails">▤</button><span>Page</span><input id="ds-page-input" type="number" min="1" value="1" aria-label="Page number" onchange="_dsGoPage(this.value)"><span>/ <b id="ds-page-count">–</b></span><button type="button" onclick="_dsGoPage(_dsCurrentPage-1)" aria-label="Previous page">‹</button><button type="button" onclick="_dsGoPage(_dsCurrentPage+1)" aria-label="Next page">›</button></div>':'')+
   (isPreviewable
-    ?'<div class="ds-preview-workspace"><div id="ds-iframe-wrap" style="flex:1;overflow:auto;position:relative;min-height:0">'+(isPdf||isWord?'':'<iframe id="ds-iframe" src="'+previewUrl+'" allowfullscreen sandbox="allow-scripts allow-same-origin allow-forms allow-popups" style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;transform-origin:center center"></iframe>')+'</div></div>'
+    ?'<div class="ds-preview-workspace">'+(isPdf?'<nav id="ds-thumbnails" aria-label="Document pages"></nav>':'')+'<div id="ds-iframe-wrap" style="flex:1;overflow:auto;position:relative;min-height:0">'+(isPdf||isWord?'':'<iframe id="ds-iframe" src="'+previewUrl+'" allowfullscreen sandbox="allow-scripts allow-same-origin allow-forms allow-popups" style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;transform-origin:center center"></iframe>')+'</div></div>'
     :'<div class="ds-preview-placeholder" style="flex:1"><svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg><div>Preview not available for this file type.</div><a href="'+_esc(webViewLink||'')+'" target="_blank" class="btn btn-navy" style="font-size:12px;padding:8px 18px">Open in Drive</a></div>');
   if(isPdf)_dsLoadPdf(id);
   else if(isWord)_dsLoadWord(id);
   else if(isPreviewable)requestAnimationFrame(_dsApplyTransform);
 }
 var _dsWordLibraries;
+var _dsCurrentPage=1,_dsThumbsVisible=true,_dsThumbTask=0;
 function _dsLoadWordLibraries(){
   if(!_dsWordLibraries){
     function script(path){return new Promise(function(resolve,reject){
@@ -307,6 +310,7 @@ async function _dsLoadPdf(id){
     var doc=await pdfjs.getDocument({data:await blob.arrayBuffer(),isEvalSupported:false}).promise;
     if(request!==_dsPreviewRequest){doc.destroy();return;}
     _dsPdfDoc=doc;
+    _dsBuildThumbnails(doc);
     await _dsRenderPdfPages();
   }catch(error){
     if(request!==_dsPreviewRequest)return;
@@ -316,12 +320,62 @@ async function _dsLoadPdf(id){
     message.appendChild(document.createElement('br'));message.appendChild(link);wrap.appendChild(message);
   }
 }
+function _dsToggleThumbs(){
+  _dsThumbsVisible=!_dsThumbsVisible;
+  var rail=document.getElementById('ds-thumbnails');
+  if(rail)rail.hidden=!_dsThumbsVisible;
+  requestAnimationFrame(function(){if(_dsPdfDoc)_dsRenderPdfPages();});
+}
+function _dsGoPage(value){
+  if(!_dsPdfDoc)return;
+  var n=Math.max(1,Math.min(_dsPdfDoc.numPages,parseInt(value,10)||1));
+  var page=document.getElementById('ds-page-'+n);
+  if(page){page.scrollIntoView({block:'start'});_dsCurrentPage=n;_dsUpdatePage();}
+}
+function _dsUpdatePage(){
+  var input=document.getElementById('ds-page-input');
+  if(input&&document.activeElement!==input)input.value=_dsCurrentPage;
+  document.querySelectorAll('.ds-thumb').forEach(function(b){b.classList.toggle('active',Number(b.dataset.page)===_dsCurrentPage);});
+}
+async function _dsBuildThumbnails(doc){
+  var rail=document.getElementById('ds-thumbnails'),task=++_dsThumbTask;
+  var count=document.getElementById('ds-page-count'),input=document.getElementById('ds-page-input');
+  if(count)count.textContent=doc.numPages;
+  if(input)input.max=doc.numPages;
+  if(!rail)return;
+  rail.hidden=!_dsThumbsVisible;
+  for(var n=1;n<=doc.numPages;n++){
+    if(doc!==_dsPdfDoc||task!==_dsThumbTask)return;
+    var button=document.createElement('button');button.type='button';button.className='ds-thumb';button.dataset.page=n;
+    button.setAttribute('aria-label','Go to page '+n);
+    var label=document.createElement('span');label.textContent=n;button.appendChild(label);
+    button.onclick=(function(i){return function(){_dsGoPage(i);};})(n);
+    rail.appendChild(button);
+    try{
+      var page=await doc.getPage(n);
+      if(doc!==_dsPdfDoc||task!==_dsThumbTask)return;
+      var base=page.getViewport({scale:1}),view=page.getViewport({scale:100/base.width});
+      var canvas=document.createElement('canvas');canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);
+      button.appendChild(canvas);
+      await page.render({canvasContext:canvas.getContext('2d'),viewport:view}).promise;
+    }catch(_){/* Page number remains available if thumbnail rendering fails. */}
+  }
+  _dsUpdatePage();
+}
 async function _dsRenderPdfPages(){
   var doc=_dsPdfDoc,wrap=document.getElementById('ds-iframe-wrap');
   if(!doc||!wrap)return;
   var render=++_dsRenderTask,lbl=document.getElementById('ds-zoom-lbl');
   if(lbl)lbl.textContent=Math.round(_dsZoom*100)+'%';
   var oldScroll=wrap.scrollTop;
+  wrap.onscroll=function(){
+    var pages=wrap.querySelectorAll('[data-pdf-page]'),top=wrap.getBoundingClientRect().top+24;
+    for(var p=0;p<pages.length;p++){
+      if(pages[p].getBoundingClientRect().bottom>top){
+        _dsCurrentPage=Number(pages[p].dataset.pdfPage);_dsUpdatePage();break;
+      }
+    }
+  };
   wrap.replaceChildren();wrap.classList.add('ds-pdf-pages');
   for(var n=1;n<=doc.numPages;n++){
     if(render!==_dsRenderTask||doc!==_dsPdfDoc)return;
@@ -333,6 +387,7 @@ async function _dsRenderPdfPages(){
       var viewport=page.getViewport({scale:scale,rotation:(_dsRot+page.rotate)%360});
       var ratio=Math.min(window.devicePixelRatio||1,2);
       var canvas=document.createElement('canvas');
+      canvas.id='ds-page-'+n;canvas.dataset.pdfPage=n;
       canvas.width=Math.ceil(viewport.width*ratio);canvas.height=Math.ceil(viewport.height*ratio);
       canvas.style.width=viewport.width+'px';canvas.style.height=viewport.height+'px';
       canvas.setAttribute('aria-label','Page '+n+' of '+doc.numPages);
