@@ -525,7 +525,7 @@ function gdriveSearchForRecord(subject,recordId){
   if(!panel)return;
   // Reset state — also explicitly hide the spinner so a cache hit never
   // races with a stale 'flex' from a prior search still in flight.
-  if(frame){frame.src='';frame.style.display='none';}
+  if(frame)resetTrackerReader();
   if(titleEl)titleEl.textContent='';
   if(loading)loading.style.display='none';
   if(subjectEl){subjectEl.removeAttribute('href');subjectEl.classList.remove('detail-subject-linked');}
@@ -535,7 +535,7 @@ function gdriveSearchForRecord(subject,recordId){
     var url=wvl||'#';
     if(openLink)openLink.href=url;
     if(subjectEl){subjectEl.href=url;subjectEl.classList.add('detail-subject-linked');}
-    if(frame){frame.src='https://drive.google.com/file/d/'+fid+'/preview';frame.style.display='block';}
+    loadTrackerReader(fid,url);
     panel.style.display='flex';
     if(mbox)mbox.classList.add('detail-has-pdf');
   }

@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" href="./NN-logo-transparent.png">
 <link rel="apple-touch-icon" href="./NN-logo.png">
 <title>NASS Branch &mdash; Workflow Tracker</title>
-<link rel="stylesheet" href="style.css?v=20261229-reader">
+<link rel="stylesheet" href="style.css?v=20261229-tracker-reader">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -662,7 +662,7 @@ if ('serviceWorker' in navigator) {
           <button class="pdf-rot-btn" onclick="rotatePdf(90)"  title="Rotate right">&#8635;</button>
           <span class="pdf-zoom-group">
             <button class="pdf-rot-btn pdf-zoom-btn" onclick="zoomPdf(-0.25)" title="Zoom out">&#8722;</button>
-            <span id="d-pdf-zoom-lbl" class="pdf-zoom-lbl">100%</span>
+            <span id="d-pdf-zoom-lbl" class="pdf-zoom-lbl">75%</span>
             <button class="pdf-rot-btn pdf-zoom-btn" onclick="zoomPdf(+0.25)" title="Zoom in">&#43;</button>
           </span>
           <button class="pdf-rot-btn pdf-expand-btn" id="pdf-expand-btn" onclick="togglePdfExpand()" title="Expand PDF viewer">
@@ -676,8 +676,16 @@ if ('serviceWorker' in navigator) {
       </div>
       <div id="d-pdf-title-bar"><span id="d-pdf-title"></span></div>
       <div id="d-pdf-loading">Searching Drive&hellip;</div>
-      <div id="d-pdf-rotate-wrap">
-        <iframe id="d-pdf-frame" src="" frameborder="0" allowfullscreen></iframe>
+      <div class="ds-reader-toolbar" id="d-reader-toolbar">
+        <button type="button" onclick="toggleTrackerThumbs()" aria-label="Toggle thumbnails">▤</button>
+        <span>Page</span><input id="d-page-input" type="number" min="1" value="1" aria-label="Page number" onchange="trackerGoPage(this.value)">
+        <span>/ <b id="d-page-count">–</b></span>
+        <button type="button" onclick="trackerGoPage(_trackerPage-1)" aria-label="Previous page">‹</button>
+        <button type="button" onclick="trackerGoPage(_trackerPage+1)" aria-label="Next page">›</button>
+      </div>
+      <div class="tracker-reader-workspace">
+        <nav id="d-thumbnails" aria-label="Document pages"></nav>
+        <div id="d-pdf-rotate-wrap" class="ds-pdf-pages"></div>
       </div>
     </div><!-- /.detail-right -->
   </div>
@@ -722,97 +730,6 @@ if ('serviceWorker' in navigator) {
   // Run after app.js initialises the view
   document.addEventListener('DOMContentLoaded',function(){setTimeout(initResize,200)});
 
-  // ── PDF Rotation + Zoom ───────────────────────────────────────
-  // Rule: at default state (rot=0, zoom=1) clear ALL inline styles and let
-  // CSS (position:absolute; width:100%; height:100%) handle sizing —
-  // this keeps the iframe fully responsive to any panel / window resize.
-  // Pixel overrides are only applied when zoom ≠ 1 OR rotation is 90/270°.
-  var _pdfRot = 0, _pdfZoom = 1;
-
-  function _clearPdfFrame() {
-    var frame = document.getElementById('d-pdf-frame');
-    if (!frame) return;
-    frame.style.width = frame.style.height =
-    frame.style.left  = frame.style.top = frame.style.transform = '';
-  }
-
-  function _applyPdfTransform() {
-    var frame = document.getElementById('d-pdf-frame');
-    var wrap  = document.getElementById('d-pdf-rotate-wrap');
-    if (!frame || !wrap) return;
-    // Default: let CSS width/height:100% handle it — fully responsive
-    if (_pdfRot === 0 && _pdfZoom === 1) {
-      _clearPdfFrame();
-      var lbl = document.getElementById('d-pdf-zoom-lbl');
-      if (lbl) lbl.textContent = '100%';
-      return;
-    }
-    var W = wrap.offsetWidth, H = wrap.offsetHeight;
-    var landscape = _pdfRot === 90 || _pdfRot === 270;
-    var baseW = landscape ? H : W;
-    var baseH = landscape ? W : H;
-    frame.style.width  = baseW + 'px';
-    frame.style.height = baseH + 'px';
-    frame.style.left   = ((W - baseW) / 2) + 'px';
-    frame.style.top    = ((H - baseH) / 2) + 'px';
-    frame.style.transform = 'rotate(' + _pdfRot + 'deg) scale(' + _pdfZoom + ')';
-    var lbl = document.getElementById('d-pdf-zoom-lbl');
-    if (lbl) lbl.textContent = Math.round(_pdfZoom * 100) + '%';
-  }
-
-  window.rotatePdf = function(delta) {
-    _pdfRot = ((_pdfRot + delta) % 360 + 360) % 360;
-    _applyPdfTransform();
-  };
-
-  window.zoomPdf = function(delta) {
-    _pdfZoom = Math.min(4, Math.max(0.5, parseFloat((_pdfZoom + delta).toFixed(2))));
-    _applyPdfTransform();
-  };
-
-  // Re-apply on resize (orientation change, panel resize, etc.)
-  window.addEventListener('resize', function() {
-    if (_pdfRot !== 0 || _pdfZoom !== 1) _applyPdfTransform();
-  });
-
-  // ── PDF panel expand / collapse ───────────────────────────────
-  var _pdfExpanded = false;
-  var _expandSvg   = '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>';
-  var _collapseSvg = '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="10" y1="14" x2="3" y2="21"/><line x1="21" y1="3" x2="14" y2="10"/>';
-
-  window.togglePdfExpand = function() {
-    var mbox = document.querySelector('.detail-mbox.detail-has-pdf');
-    if (!mbox) return;
-    _pdfExpanded = !_pdfExpanded;
-    mbox.classList.toggle('pdf-panel-expanded', _pdfExpanded);
-    var icon = document.getElementById('pdf-expand-icon');
-    var btn  = document.getElementById('pdf-expand-btn');
-    if (icon) icon.innerHTML = _pdfExpanded ? _collapseSvg : _expandSvg;
-    if (btn)  btn.title      = _pdfExpanded ? 'Restore split view' : 'Expand PDF viewer';
-    // Re-measure after transition so zoom/rotation stays accurate
-    if (_pdfRot !== 0 || _pdfZoom !== 1) setTimeout(_applyPdfTransform, 260);
-  };
-
-  window.resetPdfExpand = function() {
-    if (!_pdfExpanded) return;
-    _pdfExpanded = false;
-    var mbox = document.querySelector('.detail-mbox');
-    if (mbox) mbox.classList.remove('pdf-panel-expanded');
-    var icon = document.getElementById('pdf-expand-icon');
-    var btn  = document.getElementById('pdf-expand-btn');
-    if (icon) icon.innerHTML = _expandSvg;
-    if (btn)  btn.title      = 'Expand PDF viewer';
-  };
-
-  // Reset whenever a new document is loaded — clear all inline styles
-  document.addEventListener('nassDetailOpened', function() {
-    _pdfRot  = 0;
-    _pdfZoom = 1;
-    resetPdfExpand();
-    _clearPdfFrame();
-    var lbl = document.getElementById('d-pdf-zoom-lbl');
-    if (lbl) lbl.textContent = '100%';
-  });
 
 })();
 </script>

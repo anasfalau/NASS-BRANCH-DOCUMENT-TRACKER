@@ -1704,3 +1704,7 @@ body.ds-focus-view .ds-right .ds-preview-bar{padding:5px 12px}
 .ds-pdf-pages{align-items:safe center}
 .ds-pdf-pages canvas{max-width:none;scroll-margin-top:12px}
 @media(max-width:800px){#ds-thumbnails{width:102px}.ds-thumb canvas{max-width:72px}}
+.tracker-reader-workspace{display:flex;flex:1;min-height:0;min-width:0;overflow:hidden;background:#202124}
+#d-thumbnails{width:136px;flex-shrink:0;overflow:auto;background:#242526;padding:12px 8px;box-sizing:border-box}
+#d-thumbnails[hidden]{display:none}
+#d-pdf-rotate-wrap{flex:1;min-width:0;min-height:0}
