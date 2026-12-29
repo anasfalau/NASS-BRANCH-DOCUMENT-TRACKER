@@ -167,17 +167,20 @@ document.addEventListener('keydown',function(e){
   var next=pos<0?0:Math.min(ids.length-1,Math.max(0,pos+(e.key==='ArrowDown'?1:-1)));
   _dsSelect(ids[next]);var card=document.querySelector('.ds-result-card[data-index="'+ids[next]+'"]');if(card)card.scrollIntoView({block:'nearest'});
 });
-var _dsRot=0,_dsZoom=1,_dsExpanded=false,_dsPdfUrl=null,_dsPreviewRequest=0;
+var _dsRot=0,_dsZoom=1,_dsExpanded=false,_dsPdfUrl=null,_dsPreviewRequest=0,_dsPdfDoc=null,_dsRenderTask=0;
 var _dsResizeMove=null,_dsResizeEnd=null;
 var _dsExpandSvg='<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>';
 var _dsCollapseSvg='<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="10" y1="14" x2="3" y2="21"/><line x1="21" y1="3" x2="14" y2="10"/>';
 function _dsResetState(){
   _dsPreviewRequest++;
+  _dsRenderTask++;
+  if(_dsPdfDoc){_dsPdfDoc.destroy();_dsPdfDoc=null;}
   if(_dsPdfUrl){URL.revokeObjectURL(_dsPdfUrl);_dsPdfUrl=null;}
   _dsRot=0;_dsZoom=1;
 
 }
 function _dsApplyTransform(){
+  if(_dsPdfDoc){_dsRenderPdfPages();return;}
   var frame=document.getElementById('ds-iframe');
   var wrap=document.getElementById('ds-iframe-wrap');
   if(!frame||!wrap)return;
@@ -254,11 +257,12 @@ async function _dsLoadPdf(id){
     if(!res.ok)throw new Error('Google Drive could not load this PDF ('+res.status+').');
     var blob=await res.blob();
     if(request!==_dsPreviewRequest)return;
-    _dsPdfUrl=URL.createObjectURL(new Blob([blob],{type:'application/pdf'}));
-    var frame=document.createElement('iframe');frame.id='ds-iframe';frame.title='PDF preview';
-    frame.style.cssText='position:absolute;top:0;left:0;width:100%;height:100%;border:none;transform-origin:center center';
-    frame.src=_dsPdfUrl;wrap.replaceChildren(frame);
-    _dsApplyTransform();
+    var pdfjs=await import('./vendor/pdfjs/pdf.min.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdfjs/pdf.worker.min.mjs',document.baseURI).href;
+    var doc=await pdfjs.getDocument({data:await blob.arrayBuffer(),isEvalSupported:false}).promise;
+    if(request!==_dsPreviewRequest){doc.destroy();return;}
+    _dsPdfDoc=doc;
+    await _dsRenderPdfPages();
   }catch(error){
     if(request!==_dsPreviewRequest)return;
     wrap.replaceChildren();
@@ -266,6 +270,35 @@ async function _dsLoadPdf(id){
     var link=document.createElement('a');link.href='https://drive.google.com/file/d/'+encodeURIComponent(id)+'/view';link.target='_blank';link.rel='noopener';link.textContent='Open in Google Drive';
     message.appendChild(document.createElement('br'));message.appendChild(link);wrap.appendChild(message);
   }
+}
+async function _dsRenderPdfPages(){
+  var doc=_dsPdfDoc,wrap=document.getElementById('ds-iframe-wrap');
+  if(!doc||!wrap)return;
+  var render=++_dsRenderTask,lbl=document.getElementById('ds-zoom-lbl');
+  if(lbl)lbl.textContent=Math.round(_dsZoom*100)+'%';
+  var oldScroll=wrap.scrollTop;
+  wrap.replaceChildren();wrap.classList.add('ds-pdf-pages');
+  for(var n=1;n<=doc.numPages;n++){
+    if(render!==_dsRenderTask||doc!==_dsPdfDoc)return;
+    try{
+      var page=await doc.getPage(n);
+      if(render!==_dsRenderTask)return;
+      var base=page.getViewport({scale:1,rotation:(_dsRot+page.rotate)%360});
+      var scale=Math.max(0.1,(wrap.clientWidth-32)/base.width)*_dsZoom;
+      var viewport=page.getViewport({scale:scale,rotation:(_dsRot+page.rotate)%360});
+      var ratio=Math.min(window.devicePixelRatio||1,2);
+      var canvas=document.createElement('canvas');
+      canvas.width=Math.ceil(viewport.width*ratio);canvas.height=Math.ceil(viewport.height*ratio);
+      canvas.style.width=viewport.width+'px';canvas.style.height=viewport.height+'px';
+      canvas.setAttribute('aria-label','Page '+n+' of '+doc.numPages);
+      wrap.appendChild(canvas);
+      await page.render({canvasContext:canvas.getContext('2d'),viewport:viewport,transform:ratio===1?null:[ratio,0,0,ratio,0,0]}).promise;
+    }catch(error){
+      if(render!==_dsRenderTask)return;
+      var msg=document.createElement('div');msg.className='ds-empty-state';msg.textContent='Could not render page '+n+'. Open the file in Drive to view it.';wrap.appendChild(msg);
+    }
+  }
+  if(render===_dsRenderTask)wrap.scrollTop=oldScroll;
 }
 function _dsRotate(delta){
   _dsRot=(_dsRot+delta+360)%360;
