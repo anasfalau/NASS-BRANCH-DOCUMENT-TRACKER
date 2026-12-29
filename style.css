@@ -1682,3 +1682,10 @@ body.ds-focus-view .ds-details-body{right:0;min-width:240px}
 .ds-word-pages #ds-word-content{transform-origin:top center}
 .ds-word-pages .docx-wrapper{background:transparent!important;padding:0!important}
 .ds-word-pages .docx-wrapper>section.docx{box-shadow:0 2px 8px #0006;margin-bottom:16px}
+
+/* Match the Tracker document panel header and title layout. */
+.ds-right .ds-preview-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 16px;gap:10px}
+.ds-right .ds-tracker-title{padding:9px 16px;font-size:12px;font-weight:600;color:var(--fg-ink);background:var(--bg-app);border-bottom:1px solid var(--border-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}
+.ds-right .ds-preview-workspace{background:var(--bg-pdf)}
+body.ds-focus-view .ds-right .ds-preview-bar{padding:5px 12px}
+@media(max-width:800px){.ds-right .ds-preview-bar{padding:8px;gap:6px}.ds-right .pdf-panel-actions{gap:5px}}

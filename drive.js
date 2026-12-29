@@ -230,9 +230,7 @@ function _dsOpenPreview(id,name,mimeType,webViewLink,folderPath){
   var isPdf=mimeType==='application/pdf'||/\.pdf$/i.test(name);
   var isWord=/\.docx$/i.test(name)||mimeType==='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
   panel.innerHTML='<div class="ds-preview-bar">'+
-    '<div class="ds-preview-title-wrap">'+
-      '<span class="ds-preview-title">'+_esc(name)+'</span>'+
-    '</div>'+
+    '<span class="pdf-panel-label">MATCHED DOCUMENT</span>'+
     '<div class="pdf-panel-actions">'+
       '<button class="pdf-rot-btn" onclick="_dsRotate(-90)" title="Rotate left">↺</button>'+
       '<button class="pdf-rot-btn" onclick="_dsRotate(90)" title="Rotate right">↻</button>'+
@@ -250,6 +248,7 @@ function _dsOpenPreview(id,name,mimeType,webViewLink,folderPath){
       '<a href="'+_esc(webViewLink)+'" target="_blank" class="pdf-open-link" style="margin-left:6px">Open ↗</a>'+
     '</div>'+
   '</div>'+
+  '<div class="ds-tracker-title">'+_esc(name)+'</div>'+
   (isPreviewable
     ?'<div class="ds-preview-workspace"><div id="ds-iframe-wrap" style="flex:1;overflow:auto;position:relative;min-height:0">'+(isPdf||isWord?'':'<iframe id="ds-iframe" src="'+previewUrl+'" allowfullscreen sandbox="allow-scripts allow-same-origin allow-forms allow-popups" style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;transform-origin:center center"></iframe>')+'</div></div>'
     :'<div class="ds-preview-placeholder" style="flex:1"><svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg><div>Preview not available for this file type.</div><a href="'+_esc(webViewLink||'')+'" target="_blank" class="btn btn-navy" style="font-size:12px;padding:8px 18px">Open in Drive</a></div>');
